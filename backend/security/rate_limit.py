@@ -69,16 +69,22 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         limiter: SlidingWindowRateLimiter | None = None,
         *,
         enabled: bool = True,
+        trust_forwarded_for: bool = False,
     ) -> None:
         super().__init__(app)
         self.limiter = limiter or SlidingWindowRateLimiter()
         self.enabled = enabled
+        self.trust_forwarded_for = trust_forwarded_for
 
     def _client_key(self, request: Request) -> str:
         user_id = getattr(request.state, "rate_limit_subject", None)
         if user_id:
             return f"user:{user_id}"
-        forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        forwarded = (
+            request.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
+            if self.trust_forwarded_for
+            else ""
+        )
         ip = forwarded or (request.client.host if request.client else "unknown")
         return f"ip:{ip}"
 

@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     github_webhook_secret: str | None = None
     hsts_enabled: bool = True
     max_request_body_bytes: int = Field(default=2 * 1024 * 1024, ge=1024)
+    trust_forwarded_for: bool = False  # only enable behind a trusted proxy/ALB
 
     # Authentication (AWS Cognito)
     auth_mode: Literal["cognito", "dev"] = "cognito"

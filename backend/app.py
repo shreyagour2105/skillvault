@@ -27,6 +27,7 @@ from backend.core.config import Settings, get_settings
 from backend.core.exceptions import register_exception_handlers
 from backend.core.logging import configure_logging
 from backend.core.observability import ObservabilityMiddleware
+from backend.security.body_limit import BodySizeLimitMiddleware
 from backend.security.headers import SecurityHeadersMiddleware
 from backend.security.rate_limit import RateLimitMiddleware, SlidingWindowRateLimiter
 
@@ -92,7 +93,9 @@ def create_app(
             burst_per_10s=cfg.rate_limit_burst_per_10s,
         ),
         enabled=cfg.rate_limit_enabled,
+        trust_forwarded_for=cfg.trust_forwarded_for,
     )
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=cfg.max_request_body_bytes)
     app.add_middleware(SecurityHeadersMiddleware, hsts_enabled=cfg.hsts_enabled)
     app.add_middleware(
         ObservabilityMiddleware,

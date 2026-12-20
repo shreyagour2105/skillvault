@@ -10,7 +10,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from backend.core.config import Settings
-from backend.core.exceptions import ConflictError, ExternalServiceError
+from backend.core.exceptions import ConflictError, ExternalServiceError, ValidationError
 
 
 def to_dynamodb_value(value: Any) -> Any:
@@ -200,6 +200,8 @@ class DynamoDBClient:
         try:
             resp = self._table.query(**params)
         except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") == "ValidationException" and cursor:
+                raise ValidationError("Invalid pagination cursor") from exc
             raise ExternalServiceError("DynamoDB query failed") from exc
 
         items = [from_dynamodb_value(i) for i in resp.get("Items", [])]
