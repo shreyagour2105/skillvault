@@ -130,6 +130,29 @@ def _assemble_portfolio(container: ServiceContainer, owner_user_id: str) -> Skil
     )
 
 
+def build_public_view(portfolio: SkillPortfolio, scope: ShareScope) -> PublicPortfolioView:
+    """Privacy-filter a portfolio for public consumption according to its scope."""
+    if scope == ShareScope.SUMMARY:
+        competencies, repositories = [], []
+    elif scope == ShareScope.VERIFIED_SKILLS:
+        competencies = [c for c in portfolio.competencies if c.verification_status in _VERIFIED_STATES]
+        repositories = []
+    else:
+        competencies = portfolio.competencies
+        repositories = portfolio.repositories
+    return PublicPortfolioView(
+        display_name=portfolio.display_name,
+        headline=portfolio.headline,
+        github_username=portfolio.github_username,
+        scope=scope,
+        overall_score=portfolio.overall_score,
+        overall_proficiency=portfolio.overall_proficiency,
+        score_breakdown=portfolio.score_breakdown,
+        competencies=competencies,
+        repositories=repositories,
+    )
+
+
 @router.get("/portfolio", response_model=SkillPortfolio)
 def get_my_portfolio(
     user: AuthenticatedUser = Depends(get_current_user),
@@ -241,28 +264,7 @@ def get_public_portfolio(
 
     container.share_links.record_access(share)
     portfolio = _assemble_portfolio(container, share.owner_user_id)
-
-    if share.scope == ShareScope.SUMMARY:
-        competencies = []
-        repositories = []
-    elif share.scope == ShareScope.VERIFIED_SKILLS:
-        competencies = [c for c in portfolio.competencies if c.verification_status in _VERIFIED_STATES]
-        repositories = []
-    else:
-        competencies = portfolio.competencies
-        repositories = portfolio.repositories
-
-    return PublicPortfolioView(
-        display_name=portfolio.display_name,
-        headline=portfolio.headline,
-        github_username=portfolio.github_username,
-        scope=share.scope,
-        overall_score=portfolio.overall_score,
-        overall_proficiency=portfolio.overall_proficiency,
-        score_breakdown=portfolio.score_breakdown,
-        competencies=competencies,
-        repositories=repositories,
-    )
+    return build_public_view(portfolio, share.scope)
 
 
 @router.post("/portfolio/export", response_model=PortfolioExportResponse, status_code=status.HTTP_202_ACCEPTED)

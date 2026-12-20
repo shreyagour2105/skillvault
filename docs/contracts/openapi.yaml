@@ -821,6 +821,179 @@ paths:
                 $ref: '#/components/schemas/PortfolioExportResponse'
       security:
       - HTTPBearer: []
+  /api/v1/skills:
+    get:
+      tags:
+      - contract
+      summary: List Skills
+      operationId: list_skills_api_v1_skills_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: repository_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Repository Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedResponse_CompetencyRecord_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/skills/{skill_id}/evidence:
+    get:
+      tags:
+      - contract
+      summary: Skill Evidence
+      operationId: skill_evidence_api_v1_skills__skill_id__evidence_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: skill_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Skill Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EvidenceItem'
+                title: Response Skill Evidence Api V1 Skills  Skill Id  Evidence Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/analysis/start:
+    post:
+      tags:
+      - contract
+      summary: Start Analysis
+      description: (Re)start analysis of an already-imported repository owned by the
+        caller.
+      operationId: start_analysis_api_v1_analysis_start_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisStartRequest'
+        required: true
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisJobResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/portfolio/publish:
+    post:
+      tags:
+      - contract
+      summary: Publish Portfolio
+      description: Publish at /portfolio/{username}. Requires explicit consent=true;
+        never automatic.
+      operationId: publish_portfolio_api_v1_portfolio_publish_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+    delete:
+      tags:
+      - contract
+      summary: Unpublish Portfolio
+      operationId: unpublish_portfolio_api_v1_portfolio_publish_delete
+      responses:
+        '204':
+          description: Successful Response
+      security:
+      - HTTPBearer: []
+  /api/v1/portfolio/{username}:
+    get:
+      tags:
+      - contract
+      summary: Get Published Portfolio
+      description: Public, unauthenticated, privacy-filtered portfolio. Unpublished
+        -> uniform 404.
+      operationId: get_published_portfolio_api_v1_portfolio__username__get
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Username
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/admin/audit-logs:
     get:
       tags:
@@ -937,6 +1110,25 @@ components:
       title: AnalysisJobResponse
       description: Immediate response when queuing a repository analysis job (Member
         2 compatible).
+    AnalysisStartRequest:
+      properties:
+        repository_id:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Repository Id
+        idempotency_key:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 8
+          - type: 'null'
+          title: Idempotency Key
+      additionalProperties: false
+      type: object
+      required:
+      - repository_id
+      title: AnalysisStartRequest
     AnalysisStatusResponse:
       properties:
         job_id:
@@ -1903,6 +2095,46 @@ components:
         Explicitly excludes email, internal user_id, audit trails, raw secrets,
 
         and private job errors.'
+    PublishRequest:
+      properties:
+        username:
+          type: string
+          maxLength: 40
+          minLength: 3
+          title: Username
+        scope:
+          $ref: '#/components/schemas/ShareScope'
+          default: verified_skills
+        consent:
+          type: boolean
+          title: Consent
+          description: 'Must be true: explicit consent to publish publicly'
+      additionalProperties: false
+      type: object
+      required:
+      - username
+      - consent
+      title: PublishRequest
+    PublishResponse:
+      properties:
+        username:
+          type: string
+          title: Username
+        scope:
+          $ref: '#/components/schemas/ShareScope'
+        public_path:
+          type: string
+          title: Public Path
+        consented_at:
+          type: string
+          title: Consented At
+      type: object
+      required:
+      - username
+      - scope
+      - public_path
+      - consented_at
+      title: PublishResponse
     ReadinessResponse:
       properties:
         status:

@@ -19,6 +19,7 @@ from backend.db.repositories import (
     CompetencyRepository,
     InterviewRepository,
     JobRepository,
+    PublishedPortfolioRepository,
     RepositoryRepository,
     ShareLinkRepository,
     UserRepository,
@@ -41,6 +42,7 @@ class ServiceContainer:
     assessments: AssessmentRepository
     interviews: InterviewRepository
     share_links: ShareLinkRepository
+    published: PublishedPortfolioRepository
     audit_logs: AuditLogRepository
     queue: JobQueue
     events: EventPublisher
@@ -98,6 +100,7 @@ def build_container(
         assessments=AssessmentRepository(db),
         interviews=InterviewRepository(db),
         share_links=ShareLinkRepository(db),
+        published=PublishedPortfolioRepository(db),
         audit_logs=AuditLogRepository(db, ttl_days=settings.audit_ttl_days),
         queue=q,
         events=ev,

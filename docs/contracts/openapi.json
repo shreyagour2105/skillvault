@@ -40,6 +40,35 @@
         "title": "AnalysisJobResponse",
         "type": "object"
       },
+      "AnalysisStartRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          },
+          "repository_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Repository Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id"
+        ],
+        "title": "AnalysisStartRequest",
+        "type": "object"
+      },
       "AnalysisStatusResponse": {
         "description": "Compact polling status response for GET /api/v1/analysis/{job_id}.",
         "properties": {
@@ -1512,6 +1541,59 @@
         "title": "PublicPortfolioView",
         "type": "object"
       },
+      "PublishRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "description": "Must be true: explicit consent to publish publicly",
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ShareScope",
+            "default": "verified_skills"
+          },
+          "username": {
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "consent"
+        ],
+        "title": "PublishRequest",
+        "type": "object"
+      },
+      "PublishResponse": {
+        "properties": {
+          "consented_at": {
+            "title": "Consented At",
+            "type": "string"
+          },
+          "public_path": {
+            "title": "Public Path",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ShareScope"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "scope",
+          "public_path",
+          "consented_at"
+        ],
+        "title": "PublishResponse",
+        "type": "object"
+      },
       "ReadinessResponse": {
         "description": "Readiness probe response including downstream dependency status.",
         "properties": {
@@ -2302,6 +2384,53 @@
         "summary": "Get Metrics",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/analysis/start": {
+      "post": {
+        "description": "(Re)start analysis of an already-imported repository owned by the caller.",
+        "operationId": "start_analysis_api_v1_analysis_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisJobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Analysis",
+        "tags": [
+          "contract"
         ]
       }
     },
@@ -3151,6 +3280,70 @@
         ]
       }
     },
+    "/api/v1/portfolio/publish": {
+      "delete": {
+        "operationId": "unpublish_portfolio_api_v1_portfolio_publish_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unpublish Portfolio",
+        "tags": [
+          "contract"
+        ]
+      },
+      "post": {
+        "description": "Publish at /portfolio/{username}. Requires explicit consent=true; never automatic.",
+        "operationId": "publish_portfolio_api_v1_portfolio_publish_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Publish Portfolio",
+        "tags": [
+          "contract"
+        ]
+      }
+    },
     "/api/v1/portfolio/share": {
       "get": {
         "operationId": "list_share_links_api_v1_portfolio_share_get",
@@ -3269,6 +3462,47 @@
         "summary": "Revoke Share Link",
         "tags": [
           "portfolio"
+        ]
+      }
+    },
+    "/api/v1/portfolio/{username}": {
+      "get": {
+        "description": "Public, unauthenticated, privacy-filtered portfolio. Unpublished -> uniform 404.",
+        "operationId": "get_published_portfolio_api_v1_portfolio__username__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Published Portfolio",
+        "tags": [
+          "contract"
         ]
       }
     },
@@ -3510,6 +3744,139 @@
         "summary": "Get Repository",
         "tags": [
           "repositories"
+        ]
+      }
+    },
+    "/api/v1/skills": {
+      "get": {
+        "operationId": "list_skills_api_v1_skills_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "repository_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repository Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_CompetencyRecord_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Skills",
+        "tags": [
+          "contract"
+        ]
+      }
+    },
+    "/api/v1/skills/{skill_id}/evidence": {
+      "get": {
+        "operationId": "skill_evidence_api_v1_skills__skill_id__evidence_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "skill_id",
+            "required": true,
+            "schema": {
+              "title": "Skill Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EvidenceItem"
+                  },
+                  "title": "Response Skill Evidence Api V1 Skills  Skill Id  Evidence Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Skill Evidence",
+        "tags": [
+          "contract"
         ]
       }
     },

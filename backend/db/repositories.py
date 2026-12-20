@@ -420,6 +420,52 @@ class ShareLinkRepository:
         self.db.put_item(item)
 
 
+class PublishedPortfolioRepository:
+    """Username -> published portfolio configuration (explicit consent record)."""
+
+    def __init__(self, db: DynamoDBClient) -> None:
+        self.db = db
+
+    @staticmethod
+    def _pk(username: str) -> str:
+        return f"PORTFOLIO#{username}"
+
+    def get(self, username: str) -> dict[str, Any] | None:
+        item = self.db.get_item(self._pk(username), "CONFIG", consistent_read=True)
+        return _strip_keys(item) if item else None
+
+    def publish(self, username: str, owner_user_id: str, scope: str) -> dict[str, Any]:
+        """Claim a username (unique) or update the caller's own existing claim."""
+        existing = self.get(username)
+        if existing and existing["owner_user_id"] != owner_user_id:
+            raise ConflictError("Username is already taken")
+        record = {
+            "owner_user_id": owner_user_id,
+            "username": username,
+            "scope": scope,
+            "consented_at": existing["consented_at"] if existing else utc_now_iso(),
+            "updated_at": utc_now_iso(),
+        }
+        self.db.put_item({"PK": self._pk(username), "SK": "CONFIG", "entity_type": "PUBLISHED", **record})
+        # Reverse pointer so one user can only hold one username.
+        self.db.put_item(
+            {"PK": keys.user_pk(owner_user_id), "SK": "PUBLISHED", "entity_type": "PUBLISHED_PTR", "username": username}
+        )
+        return record
+
+    def username_for(self, owner_user_id: str) -> str | None:
+        item = self.db.get_item(keys.user_pk(owner_user_id), "PUBLISHED")
+        return item["username"] if item else None
+
+    def unpublish(self, owner_user_id: str) -> bool:
+        username = self.username_for(owner_user_id)
+        if not username:
+            return False
+        self.db.delete_item(self._pk(username), "CONFIG")
+        self.db.delete_item(keys.user_pk(owner_user_id), "PUBLISHED")
+        return True
+
+
 class AuditLogRepository:
     def __init__(self, db: DynamoDBClient, *, ttl_days: int = 365) -> None:
         self.db = db

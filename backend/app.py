@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.api import (
     routes_admin,
     routes_auth,
+    routes_contract,
     routes_health,
     routes_jobs,
     routes_portfolio,
@@ -108,6 +109,7 @@ def create_app(
     app.include_router(routes_jobs.router)
     app.include_router(routes_verification.router)
     app.include_router(routes_portfolio.router)
+    app.include_router(routes_contract.router)
     app.include_router(routes_admin.router)
     app.include_router(routes_webhooks.router)
 

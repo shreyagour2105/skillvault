@@ -197,6 +197,47 @@ class JobService:
             )
         return updated, None
 
+    def recover_stale_jobs(self, *, stale_after_seconds: int = 600, limit: int = 50) -> list[JobRecord]:
+        """Recover jobs interrupted by a worker crash/restart.
+
+        Jobs stuck in RUNNING longer than ``stale_after_seconds`` are re-queued if attempts
+        remain, otherwise failed. Optimistic locking makes concurrent sweeps safe.
+        """
+        cutoff = datetime.now(UTC) - timedelta(seconds=stale_after_seconds)
+        recovered: list[JobRecord] = []
+        stuck, _ = self.job_repo.list_by_status(JobStatus.RUNNING, limit=limit)
+        for job in stuck:
+            try:
+                touched = datetime.fromisoformat(job.updated_at.replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if touched > cutoff:
+                continue
+            try:
+                updated, delay = self.mark_failed_or_retry(
+                    job.job_id,
+                    error="Worker interrupted; job recovered by stale-job sweep",
+                    error_code="WORKER_INTERRUPTED",
+                    retryable=True,
+                )
+            except Exception:
+                continue  # another sweeper/worker won the race
+            if delay is not None and self.queue is not None and self.queue.is_configured:
+                self.queue.enqueue(
+                    {
+                        "job_id": updated.job_id,
+                        "job_type": updated.job_type.value,
+                        "owner_user_id": updated.owner_user_id,
+                        "repository_id": updated.repository_id,
+                        "correlation_id": updated.correlation_id,
+                    },
+                    delay_seconds=delay,
+                    correlation_id=updated.correlation_id,
+                    job_type=updated.job_type.value,
+                )
+            recovered.append(updated)
+        return recovered
+
     def cancel_job(self, job_id: str) -> JobRecord:
         job = self.get_job(job_id)
         validate_transition(job.status, JobStatus.CANCELLED)
